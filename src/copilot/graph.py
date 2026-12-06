@@ -58,7 +58,7 @@ def architect(s: State) -> State:
 
 def estimator(s: State) -> State:
     lines = []
-    for d, r in zip(s["design"], s["requirements"]):
+    for d, r in zip(s["design"], s["requirements"], strict=True):
         p = next((x for x in PATTERNS if x["cap"] == d["capability"]), None)
         if not p:
             days = 10.0
@@ -103,7 +103,7 @@ def writer(llm: LLM):
         e = s["estimate"]
         md = ["# Solution Proposal (draft)", "", "## Executive summary", summary, "",
               "## Requirements traceability matrix", "| Req | Priority | Requirement | Capability | Component | Effort (d) |", "|---|---|---|---|---|---|"]
-        for r, d, l in zip(s["requirements"], s["design"], e["lines"]):
+        for r, d, l in zip(s["requirements"], s["design"], e["lines"], strict=True):
             md.append(f"| {r['id']} | {r['priority']} | {r['text']} | {d['capability']} | {d['component']} | {l['days']} |")
         caps = sorted({d["capability"] for d in s["design"]})
         md += ["", "## Solution outline", *[f"- **{c}**: " + next(d["component"] for d in s["design"] if d["capability"] == c) for c in caps],
