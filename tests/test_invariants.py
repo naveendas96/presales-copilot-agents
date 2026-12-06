@@ -122,3 +122,10 @@ def test_sample_runs_in_under_one_second():
     t = time.perf_counter()
     run()
     assert time.perf_counter() - t < 1.0
+
+
+def test_money_and_days_never_render_in_scientific_notation():
+    # Found by the ablation: 4 of 9 agent solutions printed "$1e+06/day" via :g formatting.
+    rfp = "1. The solution must deliver 90000 dashboards.\n2. The vendor shall train 5000000 users.\n"
+    md = run(rfp)["proposal"]
+    assert "e+" not in md.split("## Effort estimate", 1)[1].split("## Risks", 1)[0]

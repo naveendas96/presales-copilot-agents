@@ -1,6 +1,6 @@
 # Presales Copilot: Multi-Agent RFP Response on LangGraph
 
-A team of four agents turns an RFP into a **draft solution proposal**: a requirements traceability matrix, a solution outline, an effort estimate, a risk register and a Markdown export. It's built the way a presales architect actually responds to a bid.
+A five-step agent pipeline turns an RFP into a **draft solution proposal**: a requirements traceability matrix, a solution outline, an effort estimate, a risk register and a Markdown export. It's built the way a presales architect actually responds to a bid.
 
 [![Demo: real CLI run](docs/demo/demo.jpg)](docs/demo/demo.mp4)
 
@@ -23,9 +23,10 @@ flowchart LR
 ```
 
 ## Key design decisions
-- [ADR 0001](docs/adr/0001-langgraph-state-machine.md): a typed LangGraph state machine with a bounded critic loop.
-- [ADR 0002](docs/adr/0002-llm-for-language-rules-for-numbers.md): the LLM handles language, deterministic code handles the estimate.
-- [ADR 0003](docs/adr/0003-traceability-first.md): the traceability matrix is the core artefact.
+The design rules are enforced by tests, not prose: see [tests/test_invariants.py](tests/test_invariants.py).
+- A typed LangGraph state machine with a critic loop bounded at 2 passes.
+- The LLM handles language; deterministic code and the KB produce every number, so estimates are explainable line by line and identical between runs.
+- Every requirement ID is traced through design, estimate and proposal; unmapped Musts and unreliable extraction are listed as open review items.
 
 ## Real output (sample synthetic RFP, mock LLM)
 ```

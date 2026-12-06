@@ -17,6 +17,7 @@ CONTINGENCY = 0.15
 class State(TypedDict, total=False):
     rfp: str
     requirements: list[dict]
+    extraction_issues: list[str]
     design: list[dict]
     estimate: dict
     risks: list[dict]
@@ -37,13 +38,54 @@ def mock_handler(prompt: str, _system: str) -> str:
     return "The proposed architecture is a governed lakehouse with medallion layers, a certified semantic layer and governed GenAI access, delivered in two phases."
 
 
+PRIORITIES = {"must": "Must", "should": "Should", "could": "Could", "wont": "Won't", "won't": "Won't"}
+
+
+def parse_requirements(out: str) -> tuple[list[dict], list[str]]:
+    """Validate analyst output. Never raises; anything doubtful becomes an issue.
+
+    Unknown or missing priorities count as Must, so bad output can only add checks, never remove them.
+    """
+    issues: list[str] = []
+    m = re.search(r"\[.*\]", out, re.S)
+    try:
+        rows = json.loads(m.group(0)) if m else None
+    except json.JSONDecodeError:
+        rows = None
+    if not isinstance(rows, list):
+        return [], ["Requirement extraction failed: analyst output was not a valid JSON list"]
+    reqs: list[dict] = []
+    used: set[str] = set()
+    for i, row in enumerate(rows, 1):
+        text = str(row.get("text") or "").strip() if isinstance(row, dict) else ""
+        if not text:
+            issues.append(f"Extracted item {i} dropped: no requirement text")
+            continue
+        rid = str(row.get("id") or "").strip()
+        if not rid or rid in used:
+            n = len(used) + 1
+            while f"R{n:02d}" in used:
+                n += 1
+            issues.append(f"Requirement '{text[:40]}' had a {'duplicate' if rid else 'missing'} id; assigned R{n:02d}")
+            rid = f"R{n:02d}"
+        used.add(rid)
+        raw = str(row.get("priority") or "").strip()
+        pr = PRIORITIES.get(raw.lower())
+        if pr is None:
+            issues.append(f"{rid} has unrecognised priority '{raw}'; treated as Must")
+            pr = "Must"
+        reqs.append({"id": rid, "text": text, "priority": pr})
+    if not reqs:
+        issues.append("No requirements were extracted from the RFP; coverage cannot be confirmed")
+    return reqs, issues
+
+
 def analyst(llm: LLM):
     def node(s: State) -> State:
         out = llm.complete("EXTRACT numbered requirements as JSON list of {id,text,priority}.\n" + s["rfp"],
                            "You are a requirements analyst.")
-        m = re.search(r"\[.*\]", out, re.S)
-        reqs = json.loads(m.group(0)) if m else []
-        return {"requirements": reqs, "iterations": 0}
+        reqs, issues = parse_requirements(out)
+        return {"requirements": reqs, "extraction_issues": issues, "iterations": 0}
     return node
 
 
@@ -77,7 +119,10 @@ def estimator(s: State) -> State:
 
 
 def critic(s: State) -> State:
-    issues = [f"{d['req']} has no mapped capability" for d in s["design"] if d["capability"] == "UNMAPPED"]
+    issues = list(s.get("extraction_issues", []))
+    if not s["requirements"] and not issues:
+        issues.append("No requirements were extracted from the RFP; coverage cannot be confirmed")
+    issues += [f"{d['req']} has no mapped capability" for d in s["design"] if d["capability"] == "UNMAPPED"]
     musts = {r["id"] for r in s["requirements"] if r["priority"] == "Must"}
     covered = {d["req"] for d in s["design"] if d["capability"] != "UNMAPPED"}
     issues += [f"Must-have {m} not covered" for m in sorted(musts - covered)]
