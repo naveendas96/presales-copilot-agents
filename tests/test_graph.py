@@ -57,6 +57,7 @@ def test_cost_matches_total_days_and_rate():
 
 def test_cli_writes_proposal(tmp_path, monkeypatch):
     import sys
+
     from copilot.cli import main
     out = tmp_path / "p.md"
     rfp = Path(__file__).parents[1] / "samples" / "rfp-retail-analytics.md"

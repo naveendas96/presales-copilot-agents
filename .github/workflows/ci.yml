@@ -1,0 +1,26 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install -e ".[dev]"
+      - run: make check
+      - name: README quickstart runs exactly as written
+        run: |
+          python - <<'PY' > /tmp/quickstart.sh
+          import re; t = open("README.md").read().split("## Run it in 60 seconds", 1)[1]
+          print(re.search(r"```bash\n(.*?)```", t, re.S).group(1))
+          PY
+          cd "$(mktemp -d)" && cp -r "$GITHUB_WORKSPACE"/. . && bash -euxo pipefail /tmp/quickstart.sh
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose run --rm copilot
